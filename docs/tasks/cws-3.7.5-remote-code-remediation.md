@@ -36,7 +36,7 @@ exactly six files changed and `vendor/tesseractjs/PATCHES.json` was added.
 - SHA-256:
   `5ee88c947a3b85187501be1cc23b87d9dfc9159500773c76d48a60b076767d39`.
 - Worker report: `.private/notes/cws-3.7.5-remediation-report.md` in the worker
-  workspace. Browser evidence at `/private/tmp/ofb-rhc-161513/results.json`
+  workspace. Browser evidence at a local scratch folder
   records 29 checks, all passing, and 8 packaged-worker spawns. These are
   worker-run browser results inspected by the coordinator; the coordinator
   did not repeat the browser run.

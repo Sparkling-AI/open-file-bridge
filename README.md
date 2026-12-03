@@ -143,7 +143,9 @@ every layer below before touching a file:
 ### Official browser extension
 
 1. **Install Open File Bridge 3.x.** Version 3.7.5 is the current packaged
-   version. Before Chrome Web Store publication, or for development testing,
+   version. Install it from the
+   [Chrome Web Store](https://chromewebstore.google.com/detail/open-file-bridge/dgadccaipdgeclmompfcmmaknfdhgnee).
+   For development testing, you can instead
    download the extension ZIP from the latest `v3.*`
    [GitHub release](https://github.com/Sparkling-AI/open-file-bridge/releases),
    extract it, and use Chrome/Edge → Extensions → Developer mode → Load
