@@ -17,7 +17,7 @@ authorizes the Git publication steps.
 - Dispatch: `ctx_d80f6d675c26`.
 - Worker: `term_8e3033ea-a34a-4f67-a200-949fa8319b85`.
 - Isolated workspace:
-  `/Users/dandanwei/orca/workspaces/open-file-bridge/cws-3.7.5-rhc`.
+  `../cws-3.7.5-rhc`.
 - Launch receipt: state `ready`; prompt accepted and `turn_started` observed.
 - Agent: Claude Code, using its configured default model and effort.
 
@@ -32,7 +32,7 @@ the corresponding worker source file. Relative to the original artifact,
 exactly six files changed and `vendor/tesseractjs/PATCHES.json` was added.
 
 - Candidate:
-  `/Users/dandanwei/orca/workspaces/open-file-bridge/cws-3.7.5-rhc/dist-extension/open-file-bridge-extension-3.7.5.zip`.
+  `dist-extension/open-file-bridge-extension-3.7.5.zip`.
 - SHA-256:
   `5ee88c947a3b85187501be1cc23b87d9dfc9159500773c76d48a60b076767d39`.
 - Worker report: `.private/notes/cws-3.7.5-remediation-report.md` in the worker
