@@ -23,6 +23,22 @@ Built for and verified against Open WebUI (0.10.x and 0.11.x). The
 **browser extension is the official product line**. It keeps file access
 inside the user's browser and does not require a localhost service.
 
+**[Install it from the Chrome Web Store](https://chromewebstore.google.com/detail/open-file-bridge/dgadccaipdgeclmompfcmmaknfdhgnee)**,
+then follow the [setup](#setup) steps below.
+
+## Demo
+
+A 41-second walkthrough of the extension with Open WebUI: pick a folder and
+allow one site, list and read the folder from chat, write a file to disk,
+then approve an overwrite (the previous version is kept). The video is
+silent and captioned.
+
+[![The chat page with the Open File Bridge card asking to approve or deny overwriting a file](docs/media/ofb-demo-still.png)](docs/media/ofb-demo.mp4)
+
+*Still from the demo: the approval card shown before an existing file is
+overwritten. Click the image or [open the video](docs/media/ofb-demo.mp4) to
+watch it.*
+
 ## Product lines and versioning
 
 | Product line | Versions and release tags | Status | Transport |
