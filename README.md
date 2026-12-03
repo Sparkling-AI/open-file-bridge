@@ -33,7 +33,7 @@ allow one site, list and read the folder from chat, write a file to disk,
 then approve an overwrite (the previous version is kept). The video is
 silent and captioned.
 
-[![The chat page with the Open File Bridge card asking to approve or deny overwriting a file](docs/media/ofb-demo-still.png)](docs/media/ofb-demo.mp4)
+[![The chat page with the Open File Bridge card asking to approve or deny overwriting a file](docs/media/ofb-demo.webp)](docs/media/ofb-demo.mp4)
 
 *Still from the demo: the approval card shown before an existing file is
 overwritten. Click the image or [open the video](docs/media/ofb-demo.mp4) to
