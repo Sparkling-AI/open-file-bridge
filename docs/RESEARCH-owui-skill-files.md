@@ -9,8 +9,12 @@ change, a new bridge function, or an Open WebUI change?
 Everything below was exercised on a real Open WebUI 0.13.5 container
 (stock image `ghcr.io/open-webui/open-webui:v0.13.5`, PostgreSQL as the
 main DB) with real chats (glm-5.3-flash) and the real extension loaded
-in Chromium. Evidence logs: session scratch on dpc
-(`~/.hermes/cache/scratch/skill-files/out/`), not in the repo.
+in Chromium. Evidence logs and the two generated decks are archived next
+to the study note in the Obsidian vault
+(`DNotes/chopper/2026-12-10 OWUI skill files — binary templates in the
+code sandbox.md`, folder `owui-skill-files-artifacts/`); the scratch
+directory on dpc is ephemeral and the test environment was torn down
+after the study.
 
 ## 1. How Open WebUI 0.13.5 stores and exposes skill files
 
