@@ -1,4 +1,4 @@
-"""Open File Bridge — Pyodide client (ofb_client) 3.7.3-inj.
+"""Open File Bridge — Pyodide client (ofb_client) 3.8.0-inj.
 
 Same helpers as the SKILL-EXT bootstrap, refactored for injection:
 exec()'d from js.OFB_CLIENT_PY inside Open WebUI's sandbox iframe.
@@ -20,7 +20,7 @@ try:
 except ImportError:
     parent = None
 
-OFB_CLIENT_VERSION = "3.7.3-inj"
+OFB_CLIENT_VERSION = "3.8.0-inj"
 _TOKEN = [""]
 _S = {"pending": {}, "n": 0, "bc": None, "relay": None, "roots": [],
       "wid": "w%08x" % random.getrandbits(32), "transport": None}
@@ -216,6 +216,24 @@ async def write_binary(path, data):
 
 async def make_folder(path):
     return await bridge_post("/mkdir", {"path": path})
+
+
+async def skill_files(skill_id, timeout=45.0):
+    """Files bundled in an Open WebUI skill (extension >= 3.8.0):
+    {skill, version_id, files:[{path, size, encoding}]}."""
+    return await bridge_get("/skill_file", {"id": skill_id}, timeout=timeout)
+
+
+async def skill_file(skill_id, path, version_id=None, timeout=60.0):
+    """Bytes of a file bundled in an Open WebUI skill (.pptx/.docx/.xlsx
+    templates, logos, fonts; extension >= 3.8.0). Binary skill files are
+    NOT readable with read_skill_file — use this instead."""
+    params = {"id": skill_id, "path": path}
+    if version_id:
+        params["version_id"] = version_id
+    d = await ofb_fetch("GET", _url("/skill_file", params), b64=True, timeout=timeout)
+    _check("/skill_file", d, "bodyB64")
+    return base64.b64decode(d["bodyB64"])
 
 
 async def install_bridge_wheels(*prefixes):

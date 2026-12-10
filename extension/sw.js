@@ -1,9 +1,12 @@
 // Open File Bridge — service worker (Stage 3).
 //
 // SECURITY INVARIANT (STAGE3-PLAN §5): this worker is a NARROW PIPE,
-// never a general fetch proxy. With the loopback backend gone there is
-// NO network egress from the extension at all — a message chooses a
-// path within the user-granted folder, never a destination host.
+// never a general fetch proxy. A message chooses a path within the
+// user-granted folder, never a destination host. The ONE exception
+// (3.8.0, fs-site.js): /skill_file performs a read-only GET to the
+// SENDER's own origin (already gated to the allowed site) on the fixed
+// /api/v1/skills/id/<id>/files API — nothing else in the extension
+// touches the network.
 //  - Only messages of shape {ofb:true, id, method, path, body?} are
 //    accepted; the router runs against FileSystemHandles (fs-adapter).
 //  - SENDER GATE (fs-sec, 2026-09-11 — restores the app's boundary):
@@ -14,7 +17,7 @@
 //  - Payload caps and concurrency caps mirror the page relay.
 
 importScripts("fs-idb.js", "fs-core.js", "fs-adapter.js", "fs-writes.js",
-  "fs-engine.js", "fs-confirm.js", "fs-sec.js");
+  "fs-engine.js", "fs-confirm.js", "fs-sec.js", "fs-site.js");
 
 const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10 MB request payload cap
 const MAX_RESPONSE_BYTES = 64 * 1024 * 1024; // 64 MB response cap
@@ -96,7 +99,8 @@ async function handleOfbRequest(msg, sender) {
     // context threaded through fsRoute → epMove → confirmGateLate. It
     // used to sit in a module-level LAST_MOVE_SENDER_TAB, so two
     // interleaved moves put one move's approval card in the other's tab.
-    const resp = await fsRoute(method, path, bodyText, false, { tabId: senderTabId });
+    const resp = await fsRoute(method, path, bodyText, false,
+      { tabId: senderTabId, sender: sender });
     if (wantB64 && resp.bodyB64 !== undefined) {
       if (resp.bodyB64.length > MAX_RESPONSE_BYTES) {
         return swFail(id, "response too large", resp.status);

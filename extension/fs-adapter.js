@@ -89,6 +89,13 @@ async function fsRoute(method, pathWithQs, bodyText, b64Mode, ctx) {
       note: "skills older than skill_min may miss endpoints; update the skill via scripts/setup_owui.py" });
   }
 
+  // 3.8.0: read a file bundled in an Open WebUI skill (site-locked GET to
+  // the SENDER's own origin — fs-site.js carries the boundary notes).
+  // Runs after the SW's sender gate; needs the browser-set sender in ctx.
+  if (path === "/skill_file") {
+    return epSkillFile(method, q, rctx);
+  }
+
   if (method === "GET" && path === "/state") {
     const roots = await enabledRoots();
     const ros = roots.map((r) => ({

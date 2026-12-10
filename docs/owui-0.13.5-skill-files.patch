@@ -1,0 +1,227 @@
+# Open WebUI v0.13.5 — stage skill supporting files into the Pyodide sandbox
+# Research spike for docs/RESEARCH-owui-skill-files.md (apply with `git apply`).
+# Context lines and modified code are from Open WebUI:
+#   Portions Copyright (C) Open WebUI — Open WebUI License
+#   (BSD-3-Clause with branding clause): https://github.com/open-webui/open-webui/blob/main/LICENSE
+#
+diff --git a/backend/open_webui/config.py b/backend/open_webui/config.py
+index 8374386..b2464c9 100644
+--- a/backend/open_webui/config.py
++++ b/backend/open_webui/config.py
+@@ -473,7 +473,8 @@ CODE_INTERPRETER_PYODIDE_PROMPT = """
+ - User-uploaded files are available at `/mnt/uploads/`. When the user asks you to work with their files, read from this directory.
+ - You can also write output files to `/mnt/uploads/` so the user can access and download them from the file browser.
+ - The file system persists across code executions within the same session.
+-- Use `import os; os.listdir('/mnt/uploads')` to discover available files."""
++- Use `import os; os.listdir('/mnt/uploads')` to discover available files.
++- Supporting files bundled in a skill you loaded in this chat (templates, logos, data files) are available read-only under `/mnt/skills/<skill_id>/`; open them from there (e.g. with python-pptx / openpyxl / PIL) instead of asking the user to re-upload them."""
+ 
+ 
+ # Vector Database
+diff --git a/backend/open_webui/tools/builtin.py b/backend/open_webui/tools/builtin.py
+index d529c0e..77ac23d 100644
+--- a/backend/open_webui/tools/builtin.py
++++ b/backend/open_webui/tools/builtin.py
+@@ -817,6 +817,13 @@ async def execute_code(
+                         'code': code,
+                         'session_id': (__metadata__.get('session_id') if __metadata__ else None),
+                         'files': (__metadata__.get('files', []) if __metadata__ else []),
++                        # OFB spike: supporting files of skills loaded in this chat, staged by the
++                        # frontend into /mnt/skills/<skill_id>/ before the code runs.
++                        'skill_files': (
++                            await _skill_files_for_interpreter(__metadata__, __user__)
++                            if (__metadata__ and __user__)
++                            else []
++                        ),
+                     },
+                 }
+             )
+@@ -3835,6 +3842,48 @@ async def query_knowledge_bases(
+ # Skills tools
+ 
+ 
++async def _skill_files_for_interpreter(metadata: dict, user: dict) -> list:
++    """Supporting files of every skill loaded in this chat, for staging into the sandbox FS.
++
++    Returns [{'skill_id', 'version_id', 'path', 'size', 'encoding'}] (SKILL.md excluded),
++    limited to skills the calling user can read right now.
++    """
++    try:
++        versions = ((metadata or {}).get('chat_context') or {}).get('skill_versions') or {}
++        if not versions or not user or not user.get('id'):
++            return []
++        from open_webui.models.skills import Skills as SkillsModel, get_skill_snapshot
++        from open_webui.utils.skill_files import file_bytes
++
++        accessible = {
++            s.id for s in await SkillsModel.get_skills(user_id=user['id'], ids=sorted(versions))
++        }
++        result = []
++        for skill_id, version_id in versions.items():
++            if skill_id not in accessible:
++                continue
++            skill = await SkillsModel.get_skill_by_id(skill_id)
++            if not skill:
++                continue
++            snapshot = await get_skill_snapshot(skill, version_id)
++            for file in snapshot['data']['files']:
++                if file['path'] == 'SKILL.md':
++                    continue
++                result.append(
++                    {
++                        'skill_id': skill_id,
++                        'version_id': version_id,
++                        'path': file['path'],
++                        'size': len(file_bytes(file)),
++                        'encoding': file.get('encoding'),
++                    }
++                )
++        return result
++    except Exception as error:
++        log.exception(f'skill file staging list failed: {error}')
++        return []
++
++
+ async def view_skill(
+     id: str,
+     __request__: Request = None,
+@@ -3959,6 +4008,9 @@ async def read_skill_file(
+                 {
+                     **file_summaries([file])[0],
+                     'url': '/workspace/skills/edit?' + urlencode({'id': id, 'path': path}),
++                    # OFB spike: the binary itself is staged into the code-interpreter sandbox.
++                    'sandbox_path': f'/mnt/skills/{skill.id}/{path}',
++                    'note': 'Binary content is not returned as text. Use execute_code and open sandbox_path directly.',
+                 }
+             )
+         return JSONCodec.dumps(
+diff --git a/backend/open_webui/utils/middleware.py b/backend/open_webui/utils/middleware.py
+index c76319d..2cf33f9 100644
+--- a/backend/open_webui/utils/middleware.py
++++ b/backend/open_webui/utils/middleware.py
+@@ -6424,6 +6424,8 @@ async def streaming_chat_response_handler(response, ctx):
+ 
+                                 ci_engine = await Config.get('code_interpreter.engine')
+                                 if ci_engine == 'pyodide':
++                                    from open_webui.tools.builtin import _skill_files_for_interpreter
++
+                                     ci_output = await event_caller(
+                                         {
+                                             'type': 'execute:python',
+@@ -6432,6 +6434,14 @@ async def streaming_chat_response_handler(response, ctx):
+                                                 'code': code,
+                                                 'session_id': metadata.get('session_id', None),
+                                                 'files': metadata.get('files', []),
++                                                # OFB spike: see tools.builtin._skill_files_for_interpreter
++                                                'skill_files': (
++                                                    await _skill_files_for_interpreter(
++                                                        metadata, {'id': getattr(user, 'id', None)}
++                                                    )
++                                                    if getattr(user, 'id', None)
++                                                    else []
++                                                ),
+                                             },
+                                         }
+                                     )
+diff --git a/src/routes/+layout.svelte b/src/routes/+layout.svelte
+index 4c4f0e2..2974cfe 100644
+--- a/src/routes/+layout.svelte
++++ b/src/routes/+layout.svelte
+@@ -46,6 +46,7 @@
+ 	import { cachedChats, pendingChatRequest } from '$lib/stores/chatCache';
+ 	import { clearFolderStates } from '$lib/stores/folderStates';
+ 	import { getFileContentById } from '$lib/apis/files';
++	import { getSkillFile } from '$lib/apis/skills';
+ 	import { goto } from '$app/navigation';
+ 	import { page } from '$app/stores';
+ 	import { beforeNavigate } from '$app/navigation';
+@@ -313,7 +314,62 @@
+ 		return worker;
+ 	};
+ 
+-	const executePythonAsWorker = async (id, code, cb, files = []) => {
++	// Skill supporting files already uploaded to the current Pyodide instance (key: version:skill/path).
++	const stagedSkillFiles = new Set();
++
++	/**
++	 * Stage supporting files of skills loaded in this chat (templates, logos, data files)
++	 * into the sandbox at /mnt/skills/<skill_id>/<path>, once per Pyodide instance.
++	 */
++	const stageSkillFiles = async (worker, skillFiles) => {
++		if (!skillFiles || skillFiles.length === 0) return;
++		const byDir = new Map();
++		for (const file of skillFiles) {
++			const skillId = String(file?.skill_id ?? '');
++			const path = String(file?.path ?? '');
++			const versionId = String(file?.version_id ?? '');
++			if (!/^[a-z0-9_-]+$/.test(skillId) || !path || !versionId) continue;
++			const key = `${versionId}:${skillId}/${path}`;
++			if (stagedSkillFiles.has(key)) continue;
++			stagedSkillFiles.add(key);
++			const parts = path.split('/').filter((part) => part && part !== '.' && part !== '..');
++			const name = parts.pop();
++			if (!name) continue;
++			const dir = `/mnt/skills/${skillId}${parts.length ? '/' + parts.join('/') : ''}`;
++			if (!byDir.has(dir)) byDir.set(dir, []);
++			byDir.get(dir).push({ key, name, skillId, path, versionId });
++		}
++		for (const [dir, items] of byDir) {
++			const payloads = [];
++			for (const item of items) {
++				try {
++					const blob = await getSkillFile(localStorage.token, item.skillId, item.versionId, item.path);
++					payloads.push({ name: item.name, data: await blob.arrayBuffer() });
++				} catch (error) {
++					stagedSkillFiles.delete(item.key);
++					console.error('Failed to fetch skill file for Pyodide:', error);
++				}
++			}
++			if (payloads.length === 0) continue;
++			await new Promise((resolve) => {
++				const uploadId = `skill-upload:${dir}:${Date.now()}`;
++				const timeoutId = setTimeout(() => {
++					worker.removeEventListener('message', onUpload);
++					resolve();
++				}, 30000);
++				const onUpload = (event) => {
++					if (event.data?.id !== uploadId || event.data?.type !== 'fs:upload') return;
++					clearTimeout(timeoutId);
++					worker.removeEventListener('message', onUpload);
++					resolve();
++				};
++				worker.addEventListener('message', onUpload);
++				worker.postMessage({ id: uploadId, type: 'fs:upload', files: payloads, dir });
++			});
++		}
++	};
++
++	const executePythonAsWorker = async (id, code, cb, files = [], skillFiles = []) => {
+ 		let result = null;
+ 		let stdout = null;
+ 		let stderr = null;
+@@ -360,6 +416,8 @@
+ 			}
+ 		}
+ 
++		await stageSkillFiles(worker, skillFiles);
++
+ 		worker.postMessage({
+ 			type: 'execute',
+ 			id: id,
+@@ -377,6 +435,7 @@
+ 				// Terminate and recreate the worker on timeout
+ 				worker.terminate();
+ 				pyodideWorker.set(null);
++				stagedSkillFiles.clear();
+ 
+ 				if (cb) {
+ 					cb(
+@@ -548,7 +607,7 @@
+ 		if (data?.session_id === $socket.id) {
+ 			if (type === 'execute:python') {
+ 				console.log('execute:python', data);
+-				executePythonAsWorker(data.id, data.code, cb, data.files || []);
++				executePythonAsWorker(data.id, data.code, cb, data.files || [], data.skill_files || []);
+ 				return;
+ 			}
+ 		}

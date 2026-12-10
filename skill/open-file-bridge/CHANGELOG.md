@@ -2,6 +2,21 @@
 
 Notable, user-facing changes to the OWUI skill
 
+## 3.8.0 — 2026-12-10 (skill + extension: files bundled in a skill)
+
+- New `/skill_file` endpoint (extension 3.8.0): read a file bundled in
+  an Open WebUI skill — `.pptx`/`.docx`/`.xlsx` templates, logos, fonts —
+  as exact bytes. `read_skill_file` returns metadata only for binary
+  files and the sandbox cannot reach the skills API on its own.
+- Helpers `skill_files(id)` (file list) and `skill_file(id, path)`
+  (bytes) in both skill variants and in the injected client; new skill
+  section "Files bundled in a skill (templates, logos, fonts)".
+- This is the extension's first endpoint that performs a network
+  request: a read-only GET to the page's own Open WebUI origin on the
+  skills API, authenticated by the browser session. Research, the Open
+  WebUI source patch and a Tool-only alternative:
+  docs/RESEARCH-owui-skill-files.md. Not yet packaged.
+
 ## 3.7.4 — 2026-10-27 (extension skills only: tester Run 4)
 
 Both `SKILL-EXT.md` and `SKILL-EXT-TOKEN.md` address the five behaviour

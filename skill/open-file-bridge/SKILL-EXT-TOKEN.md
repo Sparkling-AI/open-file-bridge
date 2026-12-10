@@ -3,7 +3,7 @@ name: open-file-bridge
 description: "Read, create, edit, search, convert, and organize files in the folder the user shared from their computer through the Open File Bridge extension — Word, Excel, PowerPoint, PDF, image, archive, email, text, or code files, INCLUDING trivial asks like 'create a small test file' or 'save 2 lines of text', and when the user attached a file in the chat and wants a changed or new file back. MUST-CALL before acting: the code sandbox's own filesystem (e.g. /mnt/uploads) is a throwaway VM the user cannot see — files written there NEVER reach the user's machine. Only a successful bridge response confirms the work."
 ---
 
-# Local File Bridge — skill v3.7.4-EXT (extension backend, TOKEN variant)
+# Local File Bridge — skill v3.8.0-EXT (extension backend, TOKEN variant)
 
 > **TOKEN variant — publish this only when the extension's 🔒 Security
 > card HAS a bridge token set** (no token set? publish `SKILL-EXT.md`
@@ -367,6 +367,22 @@ async def write_binary(path, data):
 async def make_folder(path):
     return await bridge_post("/mkdir", {"path": path})
 
+async def skill_files(skill_id):
+    """Files bundled in an Open WebUI skill (extension >= 3.8.0):
+    {skill, version_id, files:[{path, size, encoding}]}."""
+    return await bridge_get("/skill_file", {"id": skill_id})
+
+async def skill_file(skill_id, path, version_id=None):
+    """Bytes of a file bundled in an Open WebUI skill (.pptx/.docx/.xlsx
+    templates, logos, fonts). Binary skill files are NOT readable with
+    read_skill_file — use this instead."""
+    params = {"id": skill_id, "path": path}
+    if version_id:
+        params["version_id"] = version_id
+    d = await ofb_fetch("GET", _url("/skill_file", params), b64=True)
+    _check("/skill_file", d, "bodyB64")
+    return base64.b64decode(d["bodyB64"])
+
 
 async def install_bridge_wheels(*prefixes):
     """Extract bundled pure-Python wheels into the sandbox. Try a plain
@@ -472,7 +488,8 @@ Helpers: `bridge_get(path, params)` (params URL-encoded for you — å/ä/ö,
 spaces, apostrophes fine), `bridge_post(path, payload)`, `ofb_fetch`,
 `ofb_fetch_b64(path)`, `read_binary(p)` / `read_binary_range(p, off, len)`
 / `read_text(p)`, `write_text(p, s)` / `write_binary(p, b)` (>1 MB chunks
-automatically), `install_bridge_wheels(*prefixes)`, `bridge_path(win_path)`,
+automatically), `skill_files(id)` / `skill_file(id, path)` (files bundled in
+a skill), `install_bridge_wheels(*prefixes)`, `bridge_path(win_path)`,
 `out(obj)`. If ANY of them raises `NameError`, the sandbox was reset —
 run the whole block again (rule 2).
 
@@ -587,6 +604,31 @@ which originals are still in place, never leave silent duplicates.
 with `write_binary` into their shared folder — say where. If no folder
 is shared, tell them to open the chat controls panel (sliders icon, top
 right) → **Files**, select the file and press **Download**.
+
+## Files bundled in a skill (templates, logos, fonts)
+
+Binary files uploaded with a skill (`.pptx`/`.docx`/`.xlsx` templates,
+logos, fonts, images) are NOT readable with `read_skill_file` — it returns
+only `{size, encoding: "base64"}` for them, and `pyfetch` to the skill API
+answers 401 (the sandbox has no cookies). Read them through the bridge
+(extension ≥ 3.8.0): exact bytes in one call, never reconstructed.
+
+```python
+files = await skill_files("<skill-id>")             # {version_id, files: [{path, size, encoding}]}
+logo  = await skill_file("<skill-id>", "logo.png")   # bytes
+tpl   = await skill_file("<skill-id>", "assets/template.pptx")
+```
+
+- `view_skill` first for the skill id and file list; then read what the
+  skill's rules name (its template, its logo).
+- "Use the template" means START from those bytes: open the template with
+  the library, replace placeholder text, add slides/pages — never rebuild
+  a lookalike from a blank document and never call it the official one.
+- Keep the bytes inside the sandbox unless the user asks for a copy in
+  their folder (`write_binary`).
+- A 404 for `/skill_file` = extension older than 3.8.0: say once that it
+  should be updated, then ask the user to attach the template file in the
+  chat instead of guessing its content.
 
 ## Office files
 
