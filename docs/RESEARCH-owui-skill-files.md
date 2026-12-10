@@ -129,7 +129,41 @@ same upgrade cost as any fork patch.
 4. Keep binary skill assets small or host large ones outside the skill —
    every save duplicates them in the main database.
 
-## 5. Reproducing
+## 5. Upstream state (checked 2026-12-10: tag v0.14.0 and dev #36058)
+
+- **Not implemented.** In v0.14.0 and dev, `read_skill_file` still
+  returns metadata plus an editor link for binary files, the
+  `execute:python` payload still carries only the chat's `files`, and
+  nothing in the frontend or backend stages skill files into `/mnt`.
+- **Documented as intended.** The skills page says `read_skill_file`
+  "for a binary file … returns the size and a link to the skill editor"
+  and that a skill's scripts are stored "for the model to read, not to
+  run". The code-execution page lists only chat attachments as input to
+  `/mnt/uploads/` and never mentions skills or knowledge.
+- **Issues:** no open issue asks for skill (or knowledge) files in the
+  Pyodide sandbox (REST issue search; GitHub Discussions and the roadmap
+  board were not searchable from here). Related, all closed:
+  - #19941 — the original skills request, motivated by ChatGPT's code
+    interpreter having a `/home/oai/skills` folder;
+  - #21341 — shipped in 0.12.0 as "models read supporting files on
+    demand with read_skill_file";
+  - #11475 — attached files accessible to the code runner (today's
+    `/mnt/uploads/`); #9614 — code interpreter tracker, "persistent file
+    directory" unchecked;
+  - #34777 (not planned) — maintainer: `/mnt/uploads` "lives in your
+    browser tab. The server never sees those files".
+- **Where upstream invests for execution plus files/knowledge:** Open
+  Terminal, not Pyodide — #22528 syncs chat uploads to the Open Terminal
+  filesystem (2026-08); v0.14.0 adds the `owui` command for agents to
+  read chat attachments and search project knowledge and a Tool Sandbox
+  for workspace tools; native MCP Skills extension support merged
+  2026-12-07 (#35439).
+
+Implication: do not wait for upstream to stage skill files into Pyodide.
+A small PR is possible, but the maintainers' direction for anything that
+touches files is Open Terminal and tools.
+
+## 6. Reproducing
 
 - Fixture: a skill `nordiq-ppt` with `template.pptx` (35,516 B),
   `logo.png` (6,167 B), `brand.svg`, `brand.json`, `sample-data.csv`.
