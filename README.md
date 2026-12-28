@@ -19,7 +19,7 @@ What that means:
   conversion and OCR all run on the user's machine, so file work scales
   with users, not your server
 
-Built for and verified against Open WebUI (0.10.x and 0.11.x). The
+Built for and verified against Open WebUI (0.10.x, 0.11.x, and 0.14.3). The
 **browser extension is the official product line**. It keeps file access
 inside the user's browser and does not require a localhost service.
 
@@ -148,8 +148,13 @@ every layer below before touching a file:
    [GitHub release](https://github.com/Sparkling-AI/open-file-bridge/releases),
    extract it, and use Chrome/Edge → Extensions → Developer mode → Load
    unpacked.
-2. **Open the extension settings**, choose the folder to share, and set the
-   exact allowed Open WebUI site. Optionally configure a bridge token.
+2. **Open the extension settings**, choose the folder to share, and enter the
+   exact allowed Open WebUI site. Press **Set site** and, when Chrome prompts
+   (*"Open File Bridge has requested additional permissions"*), click
+   **Allow** — recent Chrome versions withhold broad host permissions at
+   install until you approve the site. The settings page then shows
+   `✓ client injection active for this site`. Optionally configure a bridge
+   token.
 3. **Publish the matching extension skill** in Open WebUI: use
    [`SKILL-EXT.md`](skill/open-file-bridge/SKILL-EXT.md) when the extension
    has no token, or
@@ -157,7 +162,13 @@ every layer below before touching a file:
    does. Replace the token placeholder before publishing the token variant.
 4. **Enable Code Interpreter and attach the skill** to the Open WebUI model.
    Both the model capability and its default feature switch must be enabled.
-5. Start a new chat and ask: *"List the files in my shared folder."*
+   Use a strong instruction-following model: on 0.14.x with native tool
+   calling, smaller or weaker models may skip the skill's Pyodide bootstrap
+   unprompted.
+5. Start a new chat and ask: *"List the files in my shared folder."* Describe
+   tasks in natural language instead of pasting raw Python snippets into the
+   chat box: Open WebUI's rich-text input converts straight quotes into curly
+   quotes and `(r)` into `®`, which breaks code.
 
 The current `scripts/setup_owui.py` automates the legacy application skill
 variants, not the extension variants. Extension setup is manual until that
@@ -352,7 +363,8 @@ user"), not list features. Both shipped skill variants carry this wording.
 
 | | Status |
 |---|---|
-| Open WebUI | Extension verified with the browser-side Pyodide transports used by 0.10.x/0.11.x; re-test every minor release |
+| Open WebUI | Extension (`v3.7.5`) verified on 0.10.x, 0.11.x, and 0.14.3 — both default iframe Pyodide and worker mode (`ENABLE_PYODIDE_FILE_PERSISTENCE=true`); see [OWUI-COMPAT.md](docs/OWUI-COMPAT.md) and re-test each minor release |
+| Office & data packages | On Open WebUI 0.14.3 (Pyodide / Python 3.14.2), `openpyxl`, `python-docx`, `python-pptx`, `lxml`, `pandas`, `numpy`, `matplotlib`, and `seaborn` are bundled; `fpdf2`/`reportlab`/`pypdf` are not bundled by Open WebUI (PDF text extraction/ops run in the extension, and `fpdf2` is served from the extension's bundled wheels) |
 | Official extension | Chrome/Edge desktop with the File System Access API; no localhost or local-network permission required |
 | Legacy application | Windows 10/11, macOS 11+, Linux; requires an OWUI/browser context that may reach `127.0.0.1:8765` |
 | Python (legacy app from source) | 3.8+, zero pip dependencies for the core; optional add-ons enable OCR/PDF endpoints |
@@ -379,7 +391,7 @@ user"), not list features. Both shipped skill variants carry this wording.
 | [CHROME-WEB-STORE.md](docs/CHROME-WEB-STORE.md) | official extension publishing and reviewer checklist |
 | [user-guide.md](docs/user-guide.md) | legacy app end-user installation and first chat |
 | [admin-guide.md](docs/admin-guide.md) | legacy app deployment and hardening |
-| [OWUI-COMPAT.md](docs/OWUI-COMPAT.md) | legacy app compatibility history and upgrade checks |
+| [OWUI-COMPAT.md](docs/OWUI-COMPAT.md) | Open WebUI compatibility (extension + legacy app) and upgrade checks |
 | [SUPPORT.md](docs/SUPPORT.md) | legacy app SmartScreen, port 8765, and Safari runbook |
 | [BUILDING.md](docs/BUILDING.md) | building the legacy per-OS packages |
 | [MICROSOFT-STORE.md](docs/MICROSOFT-STORE.md) | free Store/MSIX publishing checklist |

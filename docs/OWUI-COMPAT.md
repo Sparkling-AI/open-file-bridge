@@ -1,16 +1,61 @@
 # Open WebUI version compatibility
 
-> **Legacy desktop application note:** this document records compatibility
-> for the `2.x` localhost bridge. It does not override the browser-level Local
+## Official browser extension (`3.x`)
+
+**Verified against Open WebUI `0.10.x`, `0.11.x`, and `v0.14.3`.**
+(Intermediate `0.12.x` and `0.13.x` releases were not individually
+re-tested as part of the `v0.14.3` pass; re-test on each minor release.)
+
+### Runtime verification on Open WebUI `v0.14.3` (2026-12-28)
+
+Unmodified **Open File Bridge `v3.7.5`** (`v3.7.5-EXT`) was verified end-to-end
+against **Open WebUI `v0.14.3`** on Chrome 159 across both browser-side Pyodide
+transports:
+
+| Area | Mode / details | Result |
+|---|---|---|
+| Dynamic injection (`inject-main.js`) | Default iframe Pyodide (`CODE_INTERPRETER_ENGINE=pyodide`), zero console/CSP errors | PASS |
+| One-line bootstrap | `import js; exec(js.OFB_CLIENT_PY); await ofb_init()` (~0.5 s) | PASS |
+| Read & search endpoints | `/list`, `/read`, `/search`, `/pdf_text` | PASS |
+| New file write | `/write` for a new file (no approval card by design) | PASS |
+| Overwrite approval & snapshots | Default `confirm_scope=all`: in-page `OVERWRITE FILE — APPROVAL NEEDED` card; **Deny** returned HTTP 403 and left disk unchanged; **Approve** updated disk and saved prior version under `.ofb-snapshots/<timestamp>/` | PASS |
+| Delete approval & trash | Default `confirm_scope=all`: in-page approval card; **Approve** removed file from root and moved it to `.ofb-trash/` | PASS |
+| Office & data packages (Pyodide / Python 3.14.2) | Created `.xlsx` (`openpyxl 3.1.5`) and `.docx` (`python-docx 1.2.0`) in OWUI's Pyodide sandbox, wrote via `/write_b64`, and verified readable; `python-pptx 1.0.2`, `lxml`, `pandas`, `numpy`, `matplotlib`, and `seaborn` also bundled and importable (`fpdf2`/`reportlab`/`pypdf` not bundled by OWUI — PDF text extraction/ops run in the extension, and `fpdf2` is available from the extension's bundled wheels) | PASS |
+| Worker mode (`ENABLE_PYODIDE_FILE_PERSISTENCE=true`) | Full worker-mode bootstrap (`SKILL-EXT.md`) over `BroadcastChannel("ofb-pipe")` → `relay.js` → service worker (~0.5 s); `/list` and `/read` verified with zero CSP or token errors — v0.14.3's move to cookie-based browser auth does not break `v3.7.5` bridge calls | PASS |
+
+### Setup notes for Open WebUI `v0.14.3` / Chrome 159
+
+- **Chrome host permission prompt on "Set site":** Recent Chrome versions
+  withhold broad `https://*/*` host permissions at install. Clicking
+  **Set site** saves the allowed site and triggers Chrome's native permission
+  prompt (*"Open File Bridge has requested additional permissions"*); click
+  **Allow** so client injection activates (`✓ client injection active for this
+  site`).
+- **Model preset and skills on `0.14.x`:** Enable Code Interpreter on the model
+  preset (both the capability and the default feature switch must be enabled)
+  and attach the `open-file-bridge` skill. On `0.14.x` with native tool
+  calling, smaller or weaker models may skip running the Pyodide bootstrap
+  unprompted — use a strong instruction-following model.
+- **Rich-text input:** Open WebUI's rich-text input converts straight quotes
+  into curly quotes and `(r)` into `®`, so describe tasks in natural language
+  instead of pasting raw Python snippets into the chat box.
+
+---
+
+## Legacy desktop application (`2.x`)
+
+> **Legacy desktop application note:** the sections below record compatibility
+> for the `2.x` localhost bridge. They do not override the browser-level Local
 > Network Access limitation on public HTTPS Open WebUI deployments. The `3.x`
-> browser extension is the official product line and avoids localhost fetches.
+> browser extension above is the official product line and avoids localhost
+> fetches.
 
-**Verified against: Open WebUI v0.11.1** (`:main`, 2026-08) **and v0.10.2**
+**Legacy `2.x` verified against: Open WebUI v0.11.1** (`:main`, 2026-08) **and v0.10.2**
 (pinned image, 2026-08-30: full setup + data-analysis chat smoke PASS).
-This document defines what we support, what to re-test on upgrade, and the
-known failure modes when the compatibility assumptions break.
+The notes below define the legacy `2.x` compatibility assumptions, what to
+re-test on upgrade, and the known failure modes when those assumptions break.
 
-## Compatibility window
+### Compatibility window (legacy `2.x`)
 
 | Component | Depends on OWUI version via | Status |
 |---|---|---|
@@ -26,7 +71,7 @@ known failure modes when the compatibility assumptions break.
 and the 0.10.x line it descends from as supported; anything older or a
 new 0.12+ needs the upgrade checklist below run once before rollout.
 
-## THE two-switch preset (re-test on EVERY upgrade)
+### THE two-switch preset (re-test on EVERY upgrade)
 
 OWUI's frontend decides per-request whether the model may run code. Both
 switches must be ON or the frontend silently sends
@@ -55,7 +100,7 @@ frontend reads (it has drifted before: `src/lib/components/chat/Chat.svelte`
    If Pyodide mode is removed, the fallback path is Direct Tool
    connections (browser-direct calls, roadmap Plan B) — not Jupyter.
 
-## Pyodide sandbox origin drift (the `Origin: null` CORS block)
+### Pyodide sandbox origin drift (the `Origin: null` CORS block)
 
 **Discovered 2026-08-28 on the `:main` image (self-labeled 0.11.1).** OWUI
 moved the Pyodide Code Interpreter into a `sandbox="allow-scripts"` srcdoc
@@ -96,7 +141,7 @@ injects it per run.)
 Note this changed WITHIN the 0.11.x line (the two-switch preset above
 kept working) — exactly why the upgrade checklist now has an origin check.
 
-## Vision input limitation (images into the model's context)
+### Vision input limitation (images into the model's context)
 
 **Verified on 0.11.1 source (2026-08-29).** Code-interpreter output
 reaches the model as **text only**. In `Chat.svelte`, `image_url`
@@ -120,7 +165,7 @@ Consequences for the bridge:
 output into multimodal input (some agent frameworks do), `/image_b64`
 already emits the right format — one skill-text update would enable it.
 
-## Skills API surface we rely on
+### Skills API surface we rely on
 
 | Call | Endpoint | Notes |
 |---|---|---|
@@ -134,7 +179,7 @@ already emits the right format — one skill-text update would enable it.
 Any of these moving in a release = `setup_owui.py` needs a patch before
 that version is supported.
 
-## Pyodide data-stack packages (numpy / pandas / matplotlib)
+### Pyodide data-stack packages (numpy / pandas / matplotlib)
 
 Since skill 2.8 the skill text instructs the model to
 `micropip.install(["pandas", "matplotlib"])` for tabular analysis. These are
@@ -154,7 +199,7 @@ Upgrade check: after an OWUI bump, `curl <owui>/pyodide/pyodide-lock.json`
 and confirm `pandas`/`matplotlib` are still in `packages` (one line of
 python; also re-run one data-analysis chat smoke).
 
-## Upgrade checklist (run once per new OWUI minor)
+### Upgrade checklist (run once per new OWUI minor)
 
 1. Snapshot the test stack: `docker exec owui-test ...` or just note the
    volume name (`owui-test-data`) — accounts, skill, preset persist

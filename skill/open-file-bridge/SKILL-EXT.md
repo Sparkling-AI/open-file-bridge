@@ -159,7 +159,7 @@ visible to `/list` and `/directory_tree`.
 Newer hosts bundle more of the office stack (installed on `import`,
 preferred over bridge wheels):
 
-- **0.12.0+**: lxml, python-docx and python-pptx bundled — Word and
+- **0.12.0+ (verified on 0.14.3)**: lxml, python-docx and python-pptx bundled — Word and
   PowerPoint work out of the box. Code that merely *mentions*
   matplotlib no longer crashes.
 - **0.11.4+**: openpyxl and seaborn bundled.
